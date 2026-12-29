@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, Mail, RotateCcw, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Save } from 'lucide-react';
 import {
   CandidateDraft,
   computeTotalScore,
@@ -16,7 +16,6 @@ interface InterviewFormViewProps {
   onUpdateField: (sectionId: SectionId, key: string, value: string) => void;
   onGoToEvaluation: () => void;
   onSaveDossier: () => void;
-  onSendEmail: () => void;
   onResetDraft: () => void;
   isSaving: boolean;
   editingCandidateName: string | null;
@@ -32,7 +31,6 @@ export function InterviewFormView({
   onUpdateField,
   onGoToEvaluation,
   onSaveDossier,
-  onSendEmail,
   onResetDraft,
   isSaving,
   editingCandidateName,
@@ -223,20 +221,12 @@ export function InterviewFormView({
           )}
           <button
             type="button"
-            onClick={onSendEmail}
-            className="px-3.5 py-2 text-sm font-medium text-[#16423C] bg-white border border-[#16423C]/40 hover:bg-[#EAF1EF] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
-          >
-            <Mail className="w-4 h-4" />
-            <span>Envoyer par e-mail</span>
-          </button>
-          <button
-            type="button"
             onClick={onSaveDossier}
             disabled={isSaving}
             className="px-4 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] disabled:opacity-60 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
           >
             <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Enregistrement…' : editingCandidateName ? 'Mettre à jour' : 'Enregistrer le dossier'}</span>
+            <span>{isSaving ? 'Validation…' : editingCandidateName ? 'Mettre à jour' : 'Valider le formulaire'}</span>
           </button>
         </div>
       </div>

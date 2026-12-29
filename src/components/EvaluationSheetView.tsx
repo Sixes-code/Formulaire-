@@ -1,4 +1,4 @@
-import { ArrowLeft, Mail, Save } from 'lucide-react';
+import { ArrowLeft, Save } from 'lucide-react';
 import {
   CandidateEvaluation,
   CandidateRecord,
@@ -20,7 +20,6 @@ interface EvaluationSheetViewProps {
   onChangeNotes: (notes: string) => void;
   onChangeStatus: (status: CandidateStatus) => void;
   onSave: () => void;
-  onSendEmail: () => void;
   onBackToForm: () => void;
   isSaving: boolean;
   isEditingExisting: boolean;
@@ -42,7 +41,6 @@ export function EvaluationSheetView({
   onChangeNotes,
   onChangeStatus,
   onSave,
-  onSendEmail,
   onBackToForm,
   isSaving,
   isEditingExisting,
@@ -78,14 +76,6 @@ export function EvaluationSheetView({
           </button>
           <button
             type="button"
-            onClick={onSendEmail}
-            className="px-3.5 py-2 text-sm font-medium text-[#16423C] bg-white border border-[#16423C]/40 hover:bg-[#EAF1EF] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
-          >
-            <Mail className="w-4 h-4" />
-            <span>Envoyer par e-mail</span>
-          </button>
-          <button
-            type="button"
             onClick={onSave}
             disabled={isSaving}
             className="px-4 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] disabled:opacity-60 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
@@ -93,10 +83,10 @@ export function EvaluationSheetView({
             <Save className="w-4 h-4" />
             <span>
               {isSaving
-                ? 'Enregistrement…'
+                ? 'Validation…'
                 : isEditingExisting
-                ? "Enregistrer l'évaluation"
-                : 'Enregistrer le dossier'}
+                ? "Valider l'évaluation"
+                : 'Valider le formulaire'}
             </span>
           </button>
         </div>

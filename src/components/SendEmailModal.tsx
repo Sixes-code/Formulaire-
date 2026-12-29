@@ -5,7 +5,6 @@ import {
   buildMailtoHref,
   buildPlainTextSummary,
   DEFAULT_RECIPIENT_EMAIL,
-  isValidEmail,
   sendDossierViaGmail,
 } from '../lib/emailService';
 import {
@@ -18,12 +17,18 @@ import {
 interface SendEmailModalProps {
   open: boolean;
   draft: CandidateDraft;
+  recipientEmail?: string;
   onClose: () => void;
   onSent: (recipient: string) => void;
 }
 
-export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalProps) {
-  const [recipient, setRecipient] = useState(DEFAULT_RECIPIENT_EMAIL);
+export function SendEmailModal({
+  open,
+  draft,
+  recipientEmail = DEFAULT_RECIPIENT_EMAIL,
+  onClose,
+  onSent,
+}: SendEmailModalProps) {
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -32,12 +37,12 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
     if (open) {
       setError(null);
       setCopied(false);
-      setRecipient((prev) => prev || DEFAULT_RECIPIENT_EMAIL);
     }
   }, [open]);
 
   if (!open) return null;
 
+  const recipient = recipientEmail || DEFAULT_RECIPIENT_EMAIL;
   const subject = buildEmailSubject(draft);
   const totalScore = computeTotalScore(draft.evaluation);
   const completion = countTotalCompletion(draft);
@@ -45,15 +50,10 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
 
   const handleConfirmSend = async () => {
     setError(null);
-    if (!isValidEmail(recipient)) {
-      setError("Veuillez saisir une adresse e-mail valide.");
-      return;
-    }
-
     setIsSending(true);
     try {
       await sendDossierViaGmail(recipient, draft);
-      onSent(recipient.trim());
+      onSent(recipient);
       onClose();
     } catch (err) {
       const code = (err as { code?: string })?.code;
@@ -63,7 +63,7 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
         setError(
           err instanceof Error
             ? err.message
-            : "L'envoi par Gmail a échoué. Veuillez réessayer."
+            : "L'envoi automatique a échoué. Veuillez réessayer."
         );
       }
     } finally {
@@ -99,7 +99,7 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
               id="send-email-modal-title"
               className="font-display text-xl font-medium text-[#111827]"
             >
-              Confirmer l&apos;envoi par e-mail
+              Transmettre le dossier validé
             </h2>
           </div>
           <button
@@ -113,30 +113,21 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
           </button>
         </div>
 
-        <div className="px-6 py-5 space-y-5">
-          <div>
-            <label htmlFor="email_recipient_input" className="block text-xs font-semibold text-[#4B5563] mb-1.5">
-              Destinataire
-            </label>
-            <input
-              id="email_recipient_input"
-              type="email"
-              value={recipient}
-              onChange={(e) => {
-                setRecipient(e.target.value);
-                setError(null);
-              }}
-              placeholder="exemple@domaine.com"
-              className="w-full px-3.5 py-2.5 text-sm text-[#111827] bg-[#F8F8F6] border border-[#D1D5DB] rounded-md focus:outline-none focus:bg-white focus:border-[#16423C] focus:ring-2 focus:ring-[#16423C]/15"
-            />
-          </div>
+        <div className="px-6 py-5 space-y-4">
+          <p className="text-sm text-[#374151] leading-relaxed">
+            Votre formulaire est validé. Confirmez la transmission de l&apos;ensemble des réponses et de la fiche d&apos;évaluation vers <span className="font-semibold text-[#111827]">{recipient}</span>.
+          </p>
 
           <div className="bg-[#F8F8F6] border border-[#E5E7EB] rounded-md p-4 space-y-2 text-sm">
             <div className="flex justify-between gap-4">
-              <span className="text-[#6B7280] shrink-0">Objet</span>
-              <span className="text-[#111827] font-medium text-right">{subject}</span>
+              <span className="text-[#6B7280] shrink-0">Destinataire</span>
+              <span className="text-[#111827] font-medium text-right">{recipient}</span>
             </div>
             <div className="flex justify-between gap-4 pt-2 border-t border-[#E5E7EB]">
+              <span className="text-[#6B7280] shrink-0">Objet</span>
+              <span className="text-[#111827] text-right">{subject}</span>
+            </div>
+            <div className="flex justify-between gap-4">
               <span className="text-[#6B7280]">Candidat</span>
               <span className="text-[#111827]">{candidateName}</span>
             </div>
@@ -154,10 +145,6 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
             </div>
           </div>
 
-          <p className="text-xs text-[#4B5563] leading-relaxed">
-            En confirmant, le dossier complet (les 8 sections du guide d&apos;entretien et la fiche d&apos;évaluation sur 40) sera envoyé depuis votre compte Google via Gmail à l&apos;adresse indiquée.
-          </p>
-
           {error && (
             <div
               role="alert"
@@ -167,7 +154,6 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
             </div>
           )}
 
-          {/* Secondary options */}
           <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
             <button
               type="button"
@@ -178,12 +164,8 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
               <span>{copied ? 'Résumé copié' : 'Copier le résumé'}</span>
             </button>
             <a
-              href={isValidEmail(recipient) ? buildMailtoHref(recipient, draft) : undefined}
-              className={`font-medium flex items-center gap-1.5 ${
-                isValidEmail(recipient)
-                  ? 'text-[#4B5563] hover:text-[#111827]'
-                  : 'text-[#9CA3AF] pointer-events-none'
-              }`}
+              href={buildMailtoHref(recipient, draft)}
+              className="text-[#4B5563] hover:text-[#111827] font-medium flex items-center gap-1.5"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>Ouvrir dans ma messagerie</span>
@@ -198,7 +180,7 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
             disabled={isSending}
             className="px-4 py-2 text-sm font-medium text-[#374151] bg-white border border-[#D1D5DB] rounded-md hover:bg-[#F3F4F6] disabled:opacity-50 transition-colors cursor-pointer"
           >
-            Annuler
+            Plus tard
           </button>
           <button
             type="button"
@@ -207,7 +189,7 @@ export function SendEmailModal({ open, draft, onClose, onSent }: SendEmailModalP
             className="px-4 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] disabled:opacity-60 rounded-md transition-colors cursor-pointer flex items-center gap-2"
           >
             <Send className="w-4 h-4" />
-            <span>{isSending ? 'Envoi en cours…' : 'Confirmer et envoyer'}</span>
+            <span>{isSending ? 'Transmission…' : 'Confirmer et envoyer'}</span>
           </button>
         </div>
       </div>

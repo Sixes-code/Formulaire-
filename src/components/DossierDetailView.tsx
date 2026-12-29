@@ -1,4 +1,4 @@
-import { ArrowLeft, ClipboardCheck, Mail, Pencil, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, ClipboardCheck, Pencil, Printer, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
   CandidateRecord,
@@ -13,7 +13,6 @@ interface DossierDetailViewProps {
   onBack: () => void;
   onEditForm: () => void;
   onEditEvaluation: () => void;
-  onSendEmail: () => void;
   onDelete: () => void;
   isDeleting: boolean;
 }
@@ -23,7 +22,6 @@ export function DossierDetailView({
   onBack,
   onEditForm,
   onEditEvaluation,
-  onSendEmail,
   onDelete,
   isDeleting,
 }: DossierDetailViewProps) {
@@ -68,14 +66,6 @@ export function DossierDetailView({
           >
             <Pencil className="w-4 h-4" />
             <span>Modifier</span>
-          </button>
-          <button
-            type="button"
-            onClick={onSendEmail}
-            className="px-3.5 py-2 text-sm font-medium text-[#16423C] bg-white border border-[#16423C]/40 hover:bg-[#EAF1EF] rounded-md transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
-          >
-            <Mail className="w-4 h-4" />
-            <span>Envoyer par e-mail</span>
           </button>
           <button
             type="button"

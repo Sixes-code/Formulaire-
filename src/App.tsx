@@ -14,6 +14,7 @@ import {
   updateCandidateEvaluation,
   updateCandidateFull,
 } from './lib/candidatesService';
+import { DEFAULT_RECIPIENT_EMAIL } from './lib/emailService';
 import {
   auth,
   clearCachedAccessToken,
@@ -104,17 +105,29 @@ function MainApp() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [emailModalDraft, setEmailModalDraft] = useState<CandidateDraft | null>(null);
+  const [serverEmailConfigured, setServerEmailConfigured] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState(DEFAULT_RECIPIENT_EMAIL);
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
     setToast({ message, tone });
     window.setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
-    }, 4000);
+    }, 4500);
   }, []);
 
-  // Validate Firestore connectivity once on boot
+  // Validate Firestore connectivity and check server email configuration on boot
   useEffect(() => {
     void testConnection();
+    fetch('/api/email-status')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { serverEmailConfigured?: boolean; recipient?: string } | null) => {
+        if (!data) return;
+        setServerEmailConfigured(Boolean(data.serverEmailConfigured));
+        if (data.recipient) setRecipientEmail(data.recipient);
+      })
+      .catch(() => {
+        // Fallback silently to Gmail confirmation flow if API unreachable
+      });
   }, []);
 
   // Track Firebase Auth readiness and clear cached OAuth token on sign-out
@@ -223,11 +236,30 @@ function MainApp() {
     showToast('Brouillon réinitialisé.', 'info');
   };
 
+  const dispatchValidatedDossier = async (payload: CandidateDraft): Promise<'server_sent' | 'needs_gmail_modal'> => {
+    if (serverEmailConfigured) {
+      try {
+        const res = await fetch('/api/submit-dossier', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ draft: payload }),
+        });
+        const data = (await res.json()) as { sent?: boolean; recipient?: string };
+        if (res.ok && data.sent) {
+          return 'server_sent';
+        }
+      } catch (err) {
+        console.error('Server email submission error:', err);
+      }
+    }
+    return 'needs_gmail_modal';
+  };
+
   const handleSaveDossier = async () => {
     const trimmedName = draft.identity.fullName.trim();
     if (!trimmedName) {
       setValidationError(
-        'Veuillez renseigner le nom complet du candidat (Section 01 : Comment vous appelez-vous ?) avant d’enregistrer.'
+        'Veuillez renseigner le nom complet du candidat (Section 01 : Comment vous appelez-vous ?) avant de valider.'
       );
       setActiveSectionId('identity');
       setView('form');
@@ -235,44 +267,93 @@ function MainApp() {
       return;
     }
 
-    if (!user) {
+    const submittedSnapshot: CandidateDraft = {
+      identity: { ...draft.identity },
+      motivation: { ...draft.motivation },
+      experience: { ...draft.experience },
+      behavior: { ...draft.behavior },
+      availability: { ...draft.availability },
+      position: { ...draft.position },
+      salary: { ...draft.salary },
+      practical: { ...draft.practical },
+      evaluation: { ...draft.evaluation },
+      status: draft.status,
+    };
+
+    // If visitor is signed out and server email is configured, send directly without requiring login
+    if (!user && serverEmailConfigured) {
+      setIsSaving(true);
+      setValidationError(null);
       try {
-        const result = await signInWithGoogle();
-        if (!result.user) return;
-      } catch {
-        showToast('Connectez-vous pour enregistrer le dossier dans votre espace.', 'error');
-        return;
+        const outcome = await dispatchValidatedDossier(submittedSnapshot);
+        if (outcome === 'server_sent') {
+          setDraft(INITIAL_DRAFT);
+          setActiveSectionId('identity');
+          try {
+            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          showToast(`Formulaire validé et envoyé à ${recipientEmail}.`, 'success');
+        } else {
+          setEmailModalDraft(submittedSnapshot);
+        }
+      } finally {
+        setIsSaving(false);
       }
+      return;
     }
 
     setIsSaving(true);
     setValidationError(null);
     try {
-      if (editingCandidateId) {
-        await updateCandidateFull(editingCandidateId, draft);
-        await refreshCandidates();
-        setSelectedDetailId(editingCandidateId);
-        setEditingCandidateId(null);
-        setDraft(loadDraftFromStorage());
-        setView('detail');
-        showToast('Dossier mis à jour avec succès.', 'success');
-      } else {
-        const newId = await createCandidate(draft);
-        await refreshCandidates();
-        setDraft(INITIAL_DRAFT);
-        setActiveSectionId('identity');
-        try {
-          window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-        } catch {
-          // ignore
+      let saved = false;
+      if (user) {
+        if (editingCandidateId) {
+          await updateCandidateFull(editingCandidateId, submittedSnapshot);
+          await refreshCandidates();
+          setSelectedDetailId(editingCandidateId);
+          setEditingCandidateId(null);
+          setDraft(loadDraftFromStorage());
+          setView('detail');
+          saved = true;
+        } else {
+          const newId = await createCandidate(submittedSnapshot);
+          await refreshCandidates();
+          setDraft(INITIAL_DRAFT);
+          setActiveSectionId('identity');
+          try {
+            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          setSelectedDetailId(newId);
+          setView('detail');
+          saved = true;
         }
-        setSelectedDetailId(newId);
-        setView('detail');
-        showToast('Dossier candidat enregistré.', 'success');
+      }
+
+      const outcome = await dispatchValidatedDossier(submittedSnapshot);
+      if (outcome === 'server_sent') {
+        if (!saved) {
+          setDraft(INITIAL_DRAFT);
+          setActiveSectionId('identity');
+          try {
+            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+        }
+        showToast(`Dossier validé et envoyé à ${recipientEmail}.`, 'success');
+      } else {
+        setEmailModalDraft(submittedSnapshot);
+        if (saved) {
+          showToast('Dossier enregistré. Confirmez l’envoi par e-mail.', 'info');
+        }
       }
     } catch (err) {
       console.error(err);
-      showToast("Erreur lors de l'enregistrement du dossier.", 'error');
+      showToast("Erreur lors de la validation du dossier.", 'error');
     } finally {
       setIsSaving(false);
     }
@@ -293,13 +374,29 @@ function MainApp() {
   const handleSaveEvaluation = async () => {
     if (evalTargetId) {
       if (!user) return;
+      const target = candidates.find((c) => c.id === evalTargetId);
       setIsSaving(true);
       try {
         await updateCandidateEvaluation(evalTargetId, evalTargetDraft, evalTargetStatus);
         await refreshCandidates();
         setSelectedDetailId(evalTargetId);
         setView('detail');
-        showToast('Fiche d’évaluation enregistrée.', 'success');
+        if (target) {
+          const snapshot: CandidateDraft = {
+            ...recordToDraft(target),
+            evaluation: { ...evalTargetDraft },
+            status: evalTargetStatus,
+          };
+          const outcome = await dispatchValidatedDossier(snapshot);
+          if (outcome === 'server_sent') {
+            showToast(`Évaluation validée et envoyée à ${recipientEmail}.`, 'success');
+          } else {
+            setEmailModalDraft(snapshot);
+            showToast('Évaluation enregistrée. Confirmez l’envoi par e-mail.', 'info');
+          }
+        } else {
+          showToast('Fiche d’évaluation enregistrée.', 'success');
+        }
       } catch (err) {
         console.error(err);
         showToast("Impossible d'enregistrer l'évaluation.", 'error');
@@ -467,17 +564,6 @@ function MainApp() {
               setView('evaluation');
             }}
             onSaveDossier={() => void handleSaveDossier()}
-            onSendEmail={() => {
-              if (!draft.identity.fullName.trim()) {
-                setValidationError(
-                  'Veuillez renseigner le nom complet du candidat (Section 01) avant de l’envoyer par e-mail.'
-                );
-                setActiveSectionId('identity');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                return;
-              }
-              setEmailModalDraft(draft);
-            }}
             onResetDraft={handleResetDraft}
             isSaving={isSaving}
             editingCandidateName={editingCandidate?.fullName ?? null}
@@ -533,26 +619,6 @@ function MainApp() {
               }
             }}
             onSave={() => void handleSaveEvaluation()}
-            onSendEmail={() => {
-              if (evalTargetCandidate) {
-                setEmailModalDraft({
-                  ...recordToDraft(evalTargetCandidate),
-                  evaluation: evalTargetDraft,
-                  status: evalTargetStatus,
-                });
-              } else {
-                if (!draft.identity.fullName.trim()) {
-                  setValidationError(
-                    'Veuillez renseigner le nom complet du candidat (Section 01) avant de l’envoyer par e-mail.'
-                  );
-                  setActiveSectionId('identity');
-                  setView('form');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                  return;
-                }
-                setEmailModalDraft(draft);
-              }
-            }}
             onBackToForm={() => {
               if (evalTargetCandidate) {
                 handleEditCandidateForm(evalTargetCandidate);
@@ -592,7 +658,6 @@ function MainApp() {
             onBack={() => setView('dossiers')}
             onEditForm={() => handleEditCandidateForm(selectedDetailCandidate)}
             onEditEvaluation={() => handleEditCandidateEval(selectedDetailCandidate)}
-            onSendEmail={() => setEmailModalDraft(recordToDraft(selectedDetailCandidate))}
             onDelete={() => void handleDeleteCandidate(selectedDetailCandidate.id)}
             isDeleting={isDeleting}
           />
@@ -627,10 +692,20 @@ function MainApp() {
       <SendEmailModal
         open={Boolean(emailModalDraft)}
         draft={emailModalDraft ?? draft}
+        recipientEmail={recipientEmail}
         onClose={() => setEmailModalDraft(null)}
-        onSent={(recipient) =>
-          showToast(`Dossier envoyé par e-mail à ${recipient}.`, 'success')
-        }
+        onSent={(recipient) => {
+          if (!user && !editingCandidateId) {
+            setDraft(INITIAL_DRAFT);
+            setActiveSectionId('identity');
+            try {
+              window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+            } catch {
+              // ignore
+            }
+          }
+          showToast(`Dossier transmis à ${recipient}.`, 'success');
+        }}
       />
 
       {/* Subtle toast notification */}
