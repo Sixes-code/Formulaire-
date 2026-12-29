@@ -1,7 +1,6 @@
-import { ArrowLeft, ArrowRight, Check, RotateCcw, Save } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw } from 'lucide-react';
 import {
   CandidateDraft,
-  computeTotalScore,
   countSectionCompletion,
   countTotalCompletion,
   INTERVIEW_SECTIONS,
@@ -14,10 +13,9 @@ interface InterviewFormViewProps {
   activeSectionId: SectionId;
   onSelectSection: (sectionId: SectionId) => void;
   onUpdateField: (sectionId: SectionId, key: string, value: string) => void;
-  onGoToEvaluation: () => void;
-  onSaveDossier: () => void;
+  onSubmitForm: () => void;
   onResetDraft: () => void;
-  isSaving: boolean;
+  isSubmitting: boolean;
   editingCandidateName: string | null;
   onCancelEdit?: () => void;
   lastLocalSave: string | null;
@@ -29,10 +27,9 @@ export function InterviewFormView({
   activeSectionId,
   onSelectSection,
   onUpdateField,
-  onGoToEvaluation,
-  onSaveDossier,
+  onSubmitForm,
   onResetDraft,
-  isSaving,
+  isSubmitting,
   editingCandidateName,
   onCancelEdit,
   lastLocalSave,
@@ -41,7 +38,6 @@ export function InterviewFormView({
   const activeIndex = INTERVIEW_SECTIONS.findIndex((s) => s.id === activeSectionId);
   const activeSection = INTERVIEW_SECTIONS[activeIndex] ?? INTERVIEW_SECTIONS[0];
   const totalCompletion = countTotalCompletion(draft);
-  const totalScore = computeTotalScore(draft.evaluation);
   const progressPct = totalCompletion.total > 0
     ? Math.round((totalCompletion.filled / totalCompletion.total) * 100)
     : 0;
@@ -61,8 +57,7 @@ export function InterviewFormView({
       onSelectSection(INTERVIEW_SECTIONS[activeIndex + 1].id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      onGoToEvaluation();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      onSubmitForm();
     }
   };
 
@@ -191,11 +186,11 @@ export function InterviewFormView({
         <div>
           <p className="text-xs text-[#6B7280] mb-1.5 tabular-nums">
             {editingCandidateName
-              ? `Modification du dossier · ${editingCandidateName}`
-              : "Guide d'entretien d'embauche · 8 sections · 45 questions"}
+              ? `Modification · ${editingCandidateName}`
+              : "Guide d'entretien d'embauche · 8 sections"}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-[#111827]">
-            {editingCandidateName ? 'Mettre à jour le dossier' : "Formulaire d'inscription"}
+            {editingCandidateName ? 'Mettre à jour les réponses' : "Formulaire d'inscription"}
           </h1>
         </div>
 
@@ -213,7 +208,7 @@ export function InterviewFormView({
               type="button"
               onClick={onResetDraft}
               className="px-3.5 py-2 text-sm font-medium text-[#4B5563] hover:text-[#111827] hover:bg-[#EFEFEB] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
-              title="Réinitialiser le brouillon"
+              title="Réinitialiser le formulaire"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Réinitialiser</span>
@@ -221,12 +216,18 @@ export function InterviewFormView({
           )}
           <button
             type="button"
-            onClick={onSaveDossier}
-            disabled={isSaving}
-            className="px-4 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] disabled:opacity-60 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
+            onClick={onSubmitForm}
+            disabled={isSubmitting}
+            className="px-5 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] disabled:opacity-60 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
           >
-            <Save className="w-4 h-4" />
-            <span>{isSaving ? 'Validation…' : editingCandidateName ? 'Mettre à jour' : 'Valider le formulaire'}</span>
+            <Check className="w-4 h-4" />
+            <span>
+              {isSubmitting
+                ? 'Envoi en cours…'
+                : editingCandidateName
+                ? 'Mettre à jour'
+                : 'Valider le formulaire'}
+            </span>
           </button>
         </div>
       </div>
@@ -261,19 +262,12 @@ export function InterviewFormView({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={onGoToEvaluation}
-            className="px-3 py-2 text-xs font-medium rounded-md border border-[#E5E7EB] bg-white text-[#16423C] whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
-          >
-            Évaluation ({totalScore}/40)
-          </button>
         </div>
       </div>
 
       {/* Two-column workspace */}
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] gap-8 items-start">
-        {/* Left editorial rail */}
+        {/* Left editorial rail — sections 01 to 08 only */}
         <aside className="hidden lg:block sticky top-24">
           <div className="mb-5">
             <div className="flex items-baseline justify-between text-xs text-[#6B7280] mb-2">
@@ -290,7 +284,7 @@ export function InterviewFormView({
             </div>
           </div>
 
-          <nav aria-label="Sections du guide d'entretien" className="divide-y divide-[#ECECE8]">
+          <nav aria-label="Sections du formulaire" className="divide-y divide-[#ECECE8]">
             {INTERVIEW_SECTIONS.map((sec) => {
               const c = countSectionCompletion(draft, sec.id);
               const isActive = sec.id === activeSectionId;
@@ -323,23 +317,6 @@ export function InterviewFormView({
                 </button>
               );
             })}
-
-            <button
-              type="button"
-              onClick={() => {
-                onGoToEvaluation();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="w-full flex items-center justify-between gap-2 py-3 px-2.5 text-left text-sm font-medium text-[#16423C] hover:bg-[#EAF1EF]/60 rounded-md transition-colors cursor-pointer mt-1"
-            >
-              <span className="truncate">
-                <span className="font-mono text-xs mr-2 opacity-75">09</span>
-                Évaluation
-              </span>
-              <span className="font-mono text-xs tabular-nums shrink-0">
-                {totalScore}/40
-              </span>
-            </button>
           </nav>
 
           {lastLocalSave && (
@@ -384,10 +361,20 @@ export function InterviewFormView({
             <button
               type="button"
               onClick={handleNext}
-              className="min-h-[42px] px-5 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
+              disabled={isSubmitting}
+              className="min-h-[42px] px-5 py-2 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] disabled:opacity-60 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
             >
-              <span>{isLast ? "Passer à l'évaluation" : 'Section suivante'}</span>
-              <ArrowRight className="w-4 h-4" />
+              {isLast ? (
+                <>
+                  <Check className="w-4 h-4" />
+                  <span>{isSubmitting ? 'Envoi en cours…' : editingCandidateName ? 'Mettre à jour' : 'Valider le formulaire'}</span>
+                </>
+              ) : (
+                <>
+                  <span>Section suivante</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </section>

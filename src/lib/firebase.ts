@@ -17,28 +17,8 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-export const SCOPES = ['https://www.googleapis.com/auth/gmail.send'] as const;
-
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
-for (const scope of SCOPES) {
-  googleProvider.addScope(scope);
-}
-
-// Strictly in-memory OAuth access token cache (never stored in localStorage/sessionStorage)
-let cachedAccessToken: string | null = null;
-
-export function setCachedAccessToken(token: string | null): void {
-  cachedAccessToken = token;
-}
-
-export function clearCachedAccessToken(): void {
-  cachedAccessToken = null;
-}
-
-export function getCachedAccessToken(): string | null {
-  return cachedAccessToken;
-}
 
 export enum OperationType {
   CREATE = 'create',
@@ -106,36 +86,9 @@ export async function testConnection(): Promise<void> {
 }
 
 export async function signInWithGoogle() {
-  const result = await signInWithPopup(auth, googleProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  if (credential?.accessToken) {
-    cachedAccessToken = credential.accessToken;
-  }
-  return result;
-}
-
-export async function requestGmailAccessToken(forceRefresh = false): Promise<string> {
-  if (cachedAccessToken && !forceRefresh) {
-    return cachedAccessToken;
-  }
-  const consentProvider = new GoogleAuthProvider();
-  for (const scope of SCOPES) {
-    consentProvider.addScope(scope);
-  }
-  consentProvider.setCustomParameters({
-    prompt: forceRefresh ? 'consent' : 'select_account',
-    ...(auth.currentUser?.email ? { login_hint: auth.currentUser.email } : {}),
-  });
-  const result = await signInWithPopup(auth, consentProvider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  if (!credential?.accessToken) {
-    throw new Error("Impossible d'obtenir l'autorisation d'envoi Gmail.");
-  }
-  cachedAccessToken = credential.accessToken;
-  return credential.accessToken;
+  return signInWithPopup(auth, googleProvider);
 }
 
 export async function signOutUser() {
-  cachedAccessToken = null;
   return signOut(auth);
 }

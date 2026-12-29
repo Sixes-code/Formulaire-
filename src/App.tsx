@@ -1,40 +1,27 @@
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { CheckCircle2, LogOut, User as UserIcon } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { DossierDetailView } from './components/DossierDetailView';
 import { DossiersListView } from './components/DossiersListView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { EvaluationSheetView } from './components/EvaluationSheetView';
 import { InterviewFormView } from './components/InterviewFormView';
-import { SendEmailModal } from './components/SendEmailModal';
 import {
   createCandidate,
   deleteCandidate,
   listCandidates,
-  updateCandidateEvaluation,
   updateCandidateFull,
 } from './lib/candidatesService';
-import { DEFAULT_RECIPIENT_EMAIL } from './lib/emailService';
-import {
-  auth,
-  clearCachedAccessToken,
-  signInWithGoogle,
-  signOutUser,
-  testConnection,
-} from './lib/firebase';
+import { auth, signInWithGoogle, signOutUser, testConnection } from './lib/firebase';
 import {
   CandidateDraft,
-  CandidateEvaluation,
   CandidateRecord,
-  CandidateStatus,
-  EvaluationCriterionKey,
   INITIAL_DRAFT,
   SectionId,
 } from './types/interview';
 
-type AppView = 'form' | 'evaluation' | 'dossiers' | 'detail';
+type AppView = 'form' | 'submitted' | 'dossiers' | 'detail';
 
-const DRAFT_STORAGE_KEY = 'cahier_entretien_draft_v1';
+const DRAFT_STORAGE_KEY = 'cahier_entretien_draft_v2';
 
 function loadDraftFromStorage(): CandidateDraft {
   try {
@@ -50,8 +37,6 @@ function loadDraftFromStorage(): CandidateDraft {
       position: { ...INITIAL_DRAFT.position, ...(parsed.position ?? {}) },
       salary: { ...INITIAL_DRAFT.salary, ...(parsed.salary ?? {}) },
       practical: { ...INITIAL_DRAFT.practical, ...(parsed.practical ?? {}) },
-      evaluation: { ...INITIAL_DRAFT.evaluation, ...(parsed.evaluation ?? {}) },
-      status: parsed.status ?? 'en_attente',
     };
   } catch {
     return INITIAL_DRAFT;
@@ -68,8 +53,6 @@ function recordToDraft(c: CandidateRecord): CandidateDraft {
     position: { ...INITIAL_DRAFT.position, ...c.position },
     salary: { ...INITIAL_DRAFT.salary, ...c.salary },
     practical: { ...INITIAL_DRAFT.practical, ...c.practical },
-    evaluation: { ...INITIAL_DRAFT.evaluation, ...c.evaluation },
-    status: c.status,
   };
 }
 
@@ -88,25 +71,18 @@ function MainApp() {
   const [draft, setDraft] = useState<CandidateDraft>(() => loadDraftFromStorage());
   const [lastLocalSave, setLastLocalSave] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [submittedName, setSubmittedName] = useState<string>('');
 
   const [editingCandidateId, setEditingCandidateId] = useState<string | null>(null);
   const [selectedDetailId, setSelectedDetailId] = useState<string | null>(null);
-
-  // Separate evaluation state when scoring an existing saved dossier directly
-  const [evalTargetId, setEvalTargetId] = useState<string | null>(null);
-  const [evalTargetDraft, setEvalTargetDraft] = useState<CandidateEvaluation>(INITIAL_DRAFT.evaluation);
-  const [evalTargetStatus, setEvalTargetStatus] = useState<CandidateStatus>('en_attente');
 
   const [candidates, setCandidates] = useState<CandidateRecord[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
 
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [emailModalDraft, setEmailModalDraft] = useState<CandidateDraft | null>(null);
-  const [serverEmailConfigured, setServerEmailConfigured] = useState(false);
-  const [recipientEmail, setRecipientEmail] = useState(DEFAULT_RECIPIENT_EMAIL);
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'info') => {
     setToast({ message, tone });
@@ -115,34 +91,18 @@ function MainApp() {
     }, 4500);
   }, []);
 
-  // Validate Firestore connectivity and check server email configuration on boot
   useEffect(() => {
     void testConnection();
-    fetch('/api/email-status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { serverEmailConfigured?: boolean; recipient?: string } | null) => {
-        if (!data) return;
-        setServerEmailConfigured(Boolean(data.serverEmailConfigured));
-        if (data.recipient) setRecipientEmail(data.recipient);
-      })
-      .catch(() => {
-        // Fallback silently to Gmail confirmation flow if API unreachable
-      });
   }, []);
 
-  // Track Firebase Auth readiness and clear cached OAuth token on sign-out
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (!currentUser) {
-        clearCachedAccessToken();
-      }
       setUser(currentUser);
       setAuthReady(true);
     });
     return unsubscribe;
   }, []);
 
-  // Fetch user's candidate dossiers when signed in
   const refreshCandidates = useCallback(async () => {
     if (!auth.currentUser) {
       setCandidates([]);
@@ -156,7 +116,7 @@ function MainApp() {
       setCandidates(items);
     } catch (err) {
       console.error(err);
-      setListError('Impossible de charger les dossiers. Vérifiez votre connexion et réessayez.');
+      setListError('Impossible de charger les réponses. Vérifiez votre connexion et réessayez.');
     } finally {
       setIsLoadingList(false);
     }
@@ -170,13 +130,11 @@ function MainApp() {
       setCandidates([]);
       setSelectedDetailId(null);
       setEditingCandidateId(null);
-      setEvalTargetId(null);
     }
   }, [authReady, user, refreshCandidates]);
 
-  // Auto-save active draft to localStorage (only when not editing an existing cloud dossier)
   useEffect(() => {
-    if (editingCandidateId) return;
+    if (editingCandidateId || view === 'submitted') return;
     const timer = window.setTimeout(() => {
       try {
         window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
@@ -184,11 +142,11 @@ function MainApp() {
           new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
         );
       } catch {
-        // Ignore storage quota errors
+        // ignore storage quota errors
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [draft, editingCandidateId]);
+  }, [draft, editingCandidateId, view]);
 
   const handleSignIn = async () => {
     try {
@@ -233,33 +191,14 @@ function MainApp() {
     } catch {
       // ignore
     }
-    showToast('Brouillon réinitialisé.', 'info');
+    showToast('Formulaire réinitialisé.', 'info');
   };
 
-  const dispatchValidatedDossier = async (payload: CandidateDraft): Promise<'server_sent' | 'needs_gmail_modal'> => {
-    if (serverEmailConfigured) {
-      try {
-        const res = await fetch('/api/submit-dossier', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ draft: payload }),
-        });
-        const data = (await res.json()) as { sent?: boolean; recipient?: string };
-        if (res.ok && data.sent) {
-          return 'server_sent';
-        }
-      } catch (err) {
-        console.error('Server email submission error:', err);
-      }
-    }
-    return 'needs_gmail_modal';
-  };
-
-  const handleSaveDossier = async () => {
+  const handleSubmitForm = async () => {
     const trimmedName = draft.identity.fullName.trim();
     if (!trimmedName) {
       setValidationError(
-        'Veuillez renseigner le nom complet du candidat (Section 01 : Comment vous appelez-vous ?) avant de valider.'
+        'Veuillez renseigner votre nom complet (Section 01 : Comment vous appelez-vous ?) avant de valider.'
       );
       setActiveSectionId('identity');
       setView('form');
@@ -267,7 +206,7 @@ function MainApp() {
       return;
     }
 
-    const submittedSnapshot: CandidateDraft = {
+    const snapshot: CandidateDraft = {
       identity: { ...draft.identity },
       motivation: { ...draft.motivation },
       experience: { ...draft.experience },
@@ -276,135 +215,58 @@ function MainApp() {
       position: { ...draft.position },
       salary: { ...draft.salary },
       practical: { ...draft.practical },
-      evaluation: { ...draft.evaluation },
-      status: draft.status,
     };
 
-    // If visitor is signed out and server email is configured, send directly without requiring login
-    if (!user && serverEmailConfigured) {
-      setIsSaving(true);
-      setValidationError(null);
-      try {
-        const outcome = await dispatchValidatedDossier(submittedSnapshot);
-        if (outcome === 'server_sent') {
-          setDraft(INITIAL_DRAFT);
-          setActiveSectionId('identity');
-          try {
-            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-          } catch {
-            // ignore
-          }
-          showToast(`Formulaire validé et envoyé à ${recipientEmail}.`, 'success');
-        } else {
-          setEmailModalDraft(submittedSnapshot);
-        }
-      } finally {
-        setIsSaving(false);
-      }
-      return;
-    }
-
-    setIsSaving(true);
+    setIsSubmitting(true);
     setValidationError(null);
     try {
-      let saved = false;
-      if (user) {
-        if (editingCandidateId) {
-          await updateCandidateFull(editingCandidateId, submittedSnapshot);
-          await refreshCandidates();
-          setSelectedDetailId(editingCandidateId);
-          setEditingCandidateId(null);
-          setDraft(loadDraftFromStorage());
-          setView('detail');
-          saved = true;
-        } else {
-          const newId = await createCandidate(submittedSnapshot);
-          await refreshCandidates();
-          setDraft(INITIAL_DRAFT);
-          setActiveSectionId('identity');
-          try {
-            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-          } catch {
-            // ignore
-          }
-          setSelectedDetailId(newId);
-          setView('detail');
-          saved = true;
-        }
+      if (editingCandidateId && user) {
+        await updateCandidateFull(editingCandidateId, snapshot);
+        await refreshCandidates();
+        setSelectedDetailId(editingCandidateId);
+        setEditingCandidateId(null);
+        setDraft(loadDraftFromStorage());
+        setView('detail');
+        showToast('Réponses mises à jour avec succès.', 'success');
+        return;
       }
 
-      const outcome = await dispatchValidatedDossier(submittedSnapshot);
-      if (outcome === 'server_sent') {
-        if (!saved) {
-          setDraft(INITIAL_DRAFT);
-          setActiveSectionId('identity');
-          try {
-            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-          } catch {
-            // ignore
-          }
-        }
-        showToast(`Dossier validé et envoyé à ${recipientEmail}.`, 'success');
-      } else {
-        setEmailModalDraft(submittedSnapshot);
-        if (saved) {
-          showToast('Dossier enregistré. Confirmez l’envoi par e-mail.', 'info');
-        }
+      // Send submission directly to the server (never asks visitor for an email)
+      const apiRes = await fetch('/api/submit-dossier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft: snapshot }),
+      });
+      const apiData = (await apiRes.json()) as { ok?: boolean; error?: string };
+      if (!apiRes.ok || apiData.ok === false) {
+        setValidationError(apiData.error || "L'envoi du formulaire a échoué. Veuillez réessayer.");
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
+
+      // Also persist to Firestore when signed in
+      if (user) {
+        await createCandidate(snapshot);
+        await refreshCandidates();
+      }
+
+      setSubmittedName(trimmedName);
+      setDraft(INITIAL_DRAFT);
+      setActiveSectionId('identity');
+      setLastLocalSave(null);
+      try {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      setView('submitted');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       console.error(err);
-      showToast("Erreur lors de la validation du dossier.", 'error');
+      setValidationError("Une erreur est survenue lors de l'envoi. Veuillez réessayer.");
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleSelectEvalCandidate = (candidateId: string | null) => {
-    if (!candidateId) {
-      setEvalTargetId(null);
-      return;
-    }
-    const found = candidates.find((c) => c.id === candidateId);
-    if (!found) return;
-    setEvalTargetId(found.id);
-    setEvalTargetDraft({ ...found.evaluation });
-    setEvalTargetStatus(found.status);
-  };
-
-  const handleSaveEvaluation = async () => {
-    if (evalTargetId) {
-      if (!user) return;
-      const target = candidates.find((c) => c.id === evalTargetId);
-      setIsSaving(true);
-      try {
-        await updateCandidateEvaluation(evalTargetId, evalTargetDraft, evalTargetStatus);
-        await refreshCandidates();
-        setSelectedDetailId(evalTargetId);
-        setView('detail');
-        if (target) {
-          const snapshot: CandidateDraft = {
-            ...recordToDraft(target),
-            evaluation: { ...evalTargetDraft },
-            status: evalTargetStatus,
-          };
-          const outcome = await dispatchValidatedDossier(snapshot);
-          if (outcome === 'server_sent') {
-            showToast(`Évaluation validée et envoyée à ${recipientEmail}.`, 'success');
-          } else {
-            setEmailModalDraft(snapshot);
-            showToast('Évaluation enregistrée. Confirmez l’envoi par e-mail.', 'info');
-          }
-        } else {
-          showToast('Fiche d’évaluation enregistrée.', 'success');
-        }
-      } catch (err) {
-        console.error(err);
-        showToast("Impossible d'enregistrer l'évaluation.", 'error');
-      } finally {
-        setIsSaving(false);
-      }
-    } else {
-      await handleSaveDossier();
+      setIsSubmitting(false);
     }
   };
 
@@ -423,14 +285,6 @@ function MainApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleEditCandidateEval = (c: CandidateRecord) => {
-    setEvalTargetId(c.id);
-    setEvalTargetDraft({ ...c.evaluation });
-    setEvalTargetStatus(c.status);
-    setView('evaluation');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   const handleDeleteCandidate = async (candidateId: string) => {
     setIsDeleting(true);
     try {
@@ -438,12 +292,11 @@ function MainApp() {
       await refreshCandidates();
       setSelectedDetailId(null);
       if (editingCandidateId === candidateId) setEditingCandidateId(null);
-      if (evalTargetId === candidateId) setEvalTargetId(null);
       setView('dossiers');
-      showToast('Dossier supprimé.', 'info');
+      showToast('Formulaire supprimé.', 'info');
     } catch (err) {
       console.error(err);
-      showToast('Impossible de supprimer ce dossier.', 'error');
+      showToast('Impossible de supprimer ce formulaire.', 'error');
     } finally {
       setIsDeleting(false);
     }
@@ -457,23 +310,14 @@ function MainApp() {
     ? candidates.find((c) => c.id === selectedDetailId) ?? null
     : null;
 
-  const evalTargetCandidate = evalTargetId
-    ? candidates.find((c) => c.id === evalTargetId) ?? null
-    : null;
-
-  const handleNavClick = (target: AppView) => {
-    if (target === 'evaluation') {
-      if (!evalTargetId && editingCandidateId) {
-        // stay tied to draft being edited
-      }
-    }
+  const handleNavClick = (target: 'form' | 'dossiers') => {
     setView(target);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const isNavActive = (tab: AppView) => {
+  const isNavActive = (tab: 'form' | 'dossiers') => {
     if (tab === 'dossiers') return view === 'dossiers' || view === 'detail';
-    return view === tab;
+    return view === 'form' || view === 'submitted';
   };
 
   return (
@@ -481,7 +325,6 @@ function MainApp() {
       {/* Strict 3-zone Top Bar Contract */}
       <header className="no-print sticky top-0 z-30 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-[#E5E7EB]">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
             onClick={() => handleNavClick('form')}
@@ -490,38 +333,39 @@ function MainApp() {
             Cahier d&apos;Entretien
           </button>
 
-          {/* Zone 2: Concise single-line navigation links */}
-          <nav aria-label="Navigation principale" className="flex items-center gap-5 sm:gap-7">
-            {(
-              [
-                { id: 'form', label: 'Formulaire' },
-                { id: 'evaluation', label: 'Évaluation' },
-                { id: 'dossiers', label: 'Dossiers' },
-              ] as { id: AppView; label: string }[]
-            ).map((item) => {
-              const active = isNavActive(item.id);
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNavClick(item.id)}
-                  className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active ? 'text-[#16423C]' : 'text-[#4B5563] hover:text-[#111827]'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-[19px] h-[2px] bg-[#16423C]"
-                    />
-                  )}
-                </button>
-              );
-            })}
+          <nav aria-label="Navigation principale" className="flex items-center gap-6 sm:gap-8">
+            <button
+              type="button"
+              onClick={() => handleNavClick('form')}
+              className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isNavActive('form') ? 'text-[#16423C]' : 'text-[#4B5563] hover:text-[#111827]'
+              }`}
+            >
+              <span>Formulaire</span>
+              {isNavActive('form') && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -bottom-[19px] h-[2px] bg-[#16423C]"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavClick('dossiers')}
+              className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isNavActive('dossiers') ? 'text-[#16423C]' : 'text-[#4B5563] hover:text-[#111827]'
+              }`}
+            >
+              <span>Réponses</span>
+              {isNavActive('dossiers') && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 -bottom-[19px] h-[2px] bg-[#16423C]"
+                />
+              )}
+            </button>
           </nav>
 
-          {/* Zone 3: Single primary auth control */}
           <div className="flex items-center shrink-0">
             {!authReady ? (
               <div className="w-24 h-8 bg-[#F3F4F6] rounded-md animate-pulse" />
@@ -551,7 +395,6 @@ function MainApp() {
         </div>
       </header>
 
-      {/* Main viewport */}
       <main className="flex-1">
         {view === 'form' && (
           <InterviewFormView
@@ -559,13 +402,9 @@ function MainApp() {
             activeSectionId={activeSectionId}
             onSelectSection={setActiveSectionId}
             onUpdateField={handleUpdateField}
-            onGoToEvaluation={() => {
-              setEvalTargetId(null);
-              setView('evaluation');
-            }}
-            onSaveDossier={() => void handleSaveDossier()}
+            onSubmitForm={() => void handleSubmitForm()}
             onResetDraft={handleResetDraft}
-            isSaving={isSaving}
+            isSubmitting={isSubmitting}
             editingCandidateName={editingCandidate?.fullName ?? null}
             onCancelEdit={() => {
               setEditingCandidateId(null);
@@ -577,62 +416,33 @@ function MainApp() {
           />
         )}
 
-        {view === 'evaluation' && (
-          <EvaluationSheetView
-            candidateName={
-              evalTargetCandidate
-                ? evalTargetCandidate.fullName
-                : draft.identity.fullName
-            }
-            desiredRole={
-              evalTargetCandidate
-                ? evalTargetCandidate.desiredRole
-                : draft.position.desiredRole
-            }
-            evaluation={evalTargetId ? evalTargetDraft : draft.evaluation}
-            status={evalTargetId ? evalTargetStatus : draft.status}
-            onChangeScore={(key: EvaluationCriterionKey, score: number) => {
-              if (evalTargetId) {
-                setEvalTargetDraft((prev) => ({ ...prev, [key]: score }));
-              } else {
-                setDraft((prev) => ({
-                  ...prev,
-                  evaluation: { ...prev.evaluation, [key]: score },
-                }));
-              }
-            }}
-            onChangeNotes={(notes: string) => {
-              if (evalTargetId) {
-                setEvalTargetDraft((prev) => ({ ...prev, notes }));
-              } else {
-                setDraft((prev) => ({
-                  ...prev,
-                  evaluation: { ...prev.evaluation, notes },
-                }));
-              }
-            }}
-            onChangeStatus={(status: CandidateStatus) => {
-              if (evalTargetId) {
-                setEvalTargetStatus(status);
-              } else {
-                setDraft((prev) => ({ ...prev, status }));
-              }
-            }}
-            onSave={() => void handleSaveEvaluation()}
-            onBackToForm={() => {
-              if (evalTargetCandidate) {
-                handleEditCandidateForm(evalTargetCandidate);
-              } else {
-                setView('form');
-              }
-            }}
-            isSaving={isSaving}
-            isEditingExisting={Boolean(evalTargetId)}
-            candidates={candidates}
-            selectedCandidateId={evalTargetId}
-            onSelectCandidate={handleSelectEvalCandidate}
-            isSignedIn={Boolean(user)}
-          />
+        {view === 'submitted' && (
+          <div className="max-w-[640px] mx-auto px-4 sm:px-6 py-16 sm:py-24">
+            <div className="bg-white border border-[#E5E7EB] rounded-lg px-8 py-12 text-center">
+              <div className="mx-auto w-12 h-12 rounded-full bg-[#EAF1EF] flex items-center justify-center mb-5">
+                <CheckCircle2 className="w-6 h-6 text-[#16423C]" />
+              </div>
+              <h1 className="font-display text-3xl font-medium tracking-tight text-[#111827]">
+                Formulaire envoyé avec succès
+              </h1>
+              <p className="mt-3 text-[15px] text-[#4B5563] leading-relaxed">
+                Merci{submittedName ? ` ${submittedName}` : ''}, vos réponses ont bien été transmises.
+              </p>
+              <div className="mt-8 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmittedName('');
+                    setView('form');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="px-5 py-2.5 text-sm font-medium text-white bg-[#16423C] hover:bg-[#10322E] rounded-md transition-colors cursor-pointer"
+                >
+                  Remplir un nouveau formulaire
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {view === 'dossiers' && (
@@ -645,7 +455,6 @@ function MainApp() {
             onOpenCandidate={handleOpenCandidate}
             onNewInterview={() => {
               setEditingCandidateId(null);
-              setEvalTargetId(null);
               setView('form');
             }}
             onRetry={() => void refreshCandidates()}
@@ -657,7 +466,6 @@ function MainApp() {
             candidate={selectedDetailCandidate}
             onBack={() => setView('dossiers')}
             onEditForm={() => handleEditCandidateForm(selectedDetailCandidate)}
-            onEditEvaluation={() => handleEditCandidateEval(selectedDetailCandidate)}
             onDelete={() => void handleDeleteCandidate(selectedDetailCandidate.id)}
             isDeleting={isDeleting}
           />
@@ -677,38 +485,17 @@ function MainApp() {
         )}
       </main>
 
-      {/* Quiet footer */}
       <footer className="no-print border-t border-[#E5E7EB] py-6 mt-12">
         <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6B7280]">
-          <span>Cahier d&apos;Entretien · Guide d&apos;embauche et fiche d&apos;évaluation (/40)</span>
+          <span>Cahier d&apos;Entretien · Formulaire d&apos;inscription</span>
           <span>
             {user
-              ? 'Les dossiers enregistrés sont privés et associés à votre compte.'
-              : 'Le brouillon est conservé localement sur cet appareil.'}
+              ? 'Les réponses enregistrées sont associées à votre compte.'
+              : 'Vos réponses sont sauvegardées en brouillon avant validation.'}
           </span>
         </div>
       </footer>
 
-      <SendEmailModal
-        open={Boolean(emailModalDraft)}
-        draft={emailModalDraft ?? draft}
-        recipientEmail={recipientEmail}
-        onClose={() => setEmailModalDraft(null)}
-        onSent={(recipient) => {
-          if (!user && !editingCandidateId) {
-            setDraft(INITIAL_DRAFT);
-            setActiveSectionId('identity');
-            try {
-              window.localStorage.removeItem(DRAFT_STORAGE_KEY);
-            } catch {
-              // ignore
-            }
-          }
-          showToast(`Dossier transmis à ${recipient}.`, 'success');
-        }}
-      />
-
-      {/* Subtle toast notification */}
       {toast && (
         <div
           role="status"

@@ -1,5 +1,3 @@
-export type CandidateStatus = 'en_attente' | 'retenu' | 'a_revoir' | 'refuse';
-
 export interface CandidateIdentity {
   fullName: string;
   age: string;
@@ -73,20 +71,6 @@ export interface CandidatePractical {
   twoYearsVision: string;
 }
 
-export interface CandidateEvaluation {
-  presentation: number;
-  oralExpression: number;
-  motivation: number;
-  punctuality: number;
-  discipline: number;
-  experience: number;
-  teamSpirit: number;
-  availability: number;
-  notes: string;
-}
-
-export type EvaluationCriterionKey = Exclude<keyof CandidateEvaluation, 'notes'>;
-
 export interface CandidateDraft {
   identity: CandidateIdentity;
   motivation: CandidateMotivation;
@@ -96,8 +80,6 @@ export interface CandidateDraft {
   position: CandidatePosition;
   salary: CandidateSalary;
   practical: CandidatePractical;
-  evaluation: CandidateEvaluation;
-  status: CandidateStatus;
 }
 
 export interface CandidateRecord extends CandidateDraft {
@@ -105,7 +87,6 @@ export interface CandidateRecord extends CandidateDraft {
   ownerId: string;
   fullName: string;
   desiredRole: string;
-  totalScore: number;
   createdAt: Date | null;
   updatedAt: Date | null;
 }
@@ -127,7 +108,6 @@ export const FIELD_LIMITS = {
   mediumChoice: 120,
   detail: 1000,
   longText: 2000,
-  notes: 3000,
 } as const;
 
 export const INITIAL_DRAFT: CandidateDraft = {
@@ -196,18 +176,6 @@ export const INITIAL_DRAFT: CandidateDraft = {
     unfamiliarTask: '',
     twoYearsVision: '',
   },
-  evaluation: {
-    presentation: 0,
-    oralExpression: 0,
-    motivation: 0,
-    punctuality: 0,
-    discipline: 0,
-    experience: 0,
-    teamSpirit: 0,
-    availability: 0,
-    notes: '',
-  },
-  status: 'en_attente',
 };
 
 export type SectionId =
@@ -223,7 +191,7 @@ export type SectionId =
 export interface QuestionDef {
   key: string;
   label: string;
-  type: 'text' | 'textarea' | 'select' | 'choice';
+  type: 'text' | 'textarea' | 'choice';
   placeholder?: string;
   required?: boolean;
   maxLength: number;
@@ -313,14 +281,14 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'whyWorkHere',
         label: 'Pourquoi souhaitez-vous travailler dans notre entreprise ?',
         type: 'textarea',
-        placeholder: 'Notez les motivations exprimées…',
+        placeholder: 'Vos motivations principales…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'whyChooseUs',
         label: 'Pourquoi avez-vous choisi notre entreprise ?',
         type: 'textarea',
-        placeholder: "Ce qui attire le candidat vers l'enseigne…",
+        placeholder: "Ce qui vous attire vers notre entreprise…",
         maxLength: FIELD_LIMITS.longText,
       },
       {
@@ -341,7 +309,7 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'whyHireMe',
         label: 'Pourquoi devrions-nous vous recruter ?',
         type: 'textarea',
-        placeholder: 'Arguments clés et valeur ajoutée…',
+        placeholder: 'Vos atouts et votre valeur ajoutée…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
@@ -351,7 +319,7 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         options: ['Oui, totalement', 'Oui, avec accompagnement', 'Non'],
         maxLength: FIELD_LIMITS.mediumChoice,
         detailKey: 'readyToLearnDetails',
-        detailPlaceholder: 'Précisions éventuelles (domaines souhaités, commentaires)…',
+        detailPlaceholder: 'Précisions éventuelles…',
       },
     ],
   },
@@ -404,7 +372,7 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         options: ['Oui', 'Non'],
         maxLength: FIELD_LIMITS.shortChoice,
         detailKey: 'workedInTeamDetails',
-        detailPlaceholder: "Taille de l'équipe, rôle occupé, retour d'expérience…",
+        detailPlaceholder: "Taille de l'équipe, rôle occupé, expérience…",
       },
     ],
   },
@@ -426,14 +394,14 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'angryClientReaction',
         label: "Comment réagissez-vous lorsqu'un client est mécontent ?",
         type: 'textarea',
-        placeholder: 'Écoute, calme, reformulation, escalade au responsable…',
+        placeholder: 'Écoute, calme, recherche de solution…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'difficultSituationHandling',
         label: 'Comment gérez-vous une situation difficile ?',
         type: 'textarea',
-        placeholder: 'Méthode, sang-froid, recherche de solution…',
+        placeholder: 'Méthode, sang-froid, adaptation…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
@@ -449,7 +417,7 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'managerFeedbackReaction',
         label: "Comment réagissez-vous lorsqu'un responsable vous fait une remarque ?",
         type: 'textarea',
-        placeholder: 'Acceptation de la critique constructive, remise en question…',
+        placeholder: 'Réaction face aux retours constructifs…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
@@ -463,7 +431,7 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'helpColleague',
         label: "Que faites-vous lorsqu'un collègue rencontre une difficulté ?",
         type: 'textarea',
-        placeholder: 'Entraide, relais, alerte si besoin…',
+        placeholder: 'Entraide, relais, soutien…',
         maxLength: FIELD_LIMITS.longText,
       },
     ],
@@ -500,7 +468,7 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'commitments',
         label: 'Avez-vous des engagements qui pourraient empêcher votre disponibilité ?',
         type: 'textarea',
-        placeholder: 'Études, contraintes familiales, autre activité… (laisser vide ou écrire Aucun)',
+        placeholder: 'Études, contraintes, autre activité… (ou écrire Aucun)',
         maxLength: FIELD_LIMITS.longText,
       },
       {
@@ -544,14 +512,14 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'professionalQualities',
         label: 'Quelles sont vos qualités professionnelles ?',
         type: 'textarea',
-        placeholder: 'Points forts mis en avant…',
+        placeholder: 'Vos points forts…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'areasToImprove',
         label: 'Quels sont vos points à améliorer ?',
         type: 'textarea',
-        placeholder: 'Axes de progression identifiés par le candidat…',
+        placeholder: 'Axes sur lesquels vous souhaitez progresser…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
@@ -618,113 +586,40 @@ export const INTERVIEW_SECTIONS: SectionDef[] = [
         key: 'insultedByClient',
         label: 'Si un client vous insulte, comment réagissez-vous ?',
         type: 'textarea',
-        placeholder: 'Maîtrise de soi, politesse, appel au responsable…',
+        placeholder: 'Votre réaction…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'mistakeAtWork',
         label: 'Si vous constatez une erreur dans votre travail, que faites-vous ?',
         type: 'textarea',
-        placeholder: 'Transparence, correction immédiate, information du supérieur…',
+        placeholder: 'Votre réaction…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'arrivingLate',
         label: 'Si vous arrivez en retard, quelle sera votre réaction ?',
         type: 'textarea',
-        placeholder: 'Prévenir en amont, présenter des excuses, rattraper…',
+        placeholder: 'Votre réaction…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'unfamiliarTask',
         label: 'Si votre responsable vous confie une tâche que vous ne maîtrisez pas, que faites-vous ?',
         type: 'textarea',
-        placeholder: 'Poser des questions, demander une démonstration, apprendre…',
+        placeholder: 'Votre réaction…',
         maxLength: FIELD_LIMITS.longText,
       },
       {
         key: 'twoYearsVision',
         label: 'Où vous voyez-vous professionnellement dans deux ans ?',
         type: 'textarea',
-        placeholder: 'Ambitions, stabilité, montée en responsabilité…',
+        placeholder: 'Vos objectifs et projections…',
         maxLength: FIELD_LIMITS.longText,
       },
     ],
   },
 ];
-
-export interface EvaluationCriterionDef {
-  key: EvaluationCriterionKey;
-  label: string;
-  description: string;
-}
-
-export const EVALUATION_CRITERIA: EvaluationCriterionDef[] = [
-  { key: 'presentation', label: 'Présentation', description: 'Tenue, posture et première impression.' },
-  { key: 'oralExpression', label: 'Expression orale', description: 'Clarté, vocabulaire et aisance à communiquer.' },
-  { key: 'motivation', label: 'Motivation', description: "Intérêt réel pour le poste et l'entreprise." },
-  { key: 'punctuality', label: 'Ponctualité', description: "Respect de l'heure d'entretien et sérieux." },
-  { key: 'discipline', label: 'Discipline', description: 'Respect des consignes, du cadre et du règlement.' },
-  { key: 'experience', label: 'Expérience', description: 'Pertinence du parcours et des compétences.' },
-  { key: 'teamSpirit', label: "Esprit d'équipe", description: 'Capacité à collaborer et à aider les collègues.' },
-  { key: 'availability', label: 'Disponibilité', description: 'Flexibilité horaire, week-ends et prise de poste.' },
-];
-
-export const STATUS_META: Record<
-  CandidateStatus,
-  { label: string; textClass: string; bgClass: string; borderClass: string }
-> = {
-  en_attente: {
-    label: 'À évaluer',
-    textClass: 'text-[#374151]',
-    bgClass: 'bg-[#F3F4F6]',
-    borderClass: 'border-[#E5E7EB]',
-  },
-  retenu: {
-    label: 'Retenu',
-    textClass: 'text-[#15803D]',
-    bgClass: 'bg-[#F0FDF4]',
-    borderClass: 'border-[#BBF7D0]',
-  },
-  a_revoir: {
-    label: 'En réserve',
-    textClass: 'text-[#B45309]',
-    bgClass: 'bg-[#FFFBEB]',
-    borderClass: 'border-[#FDE68A]',
-  },
-  refuse: {
-    label: 'Non retenu',
-    textClass: 'text-[#B91C1C]',
-    bgClass: 'bg-[#FEF2F2]',
-    borderClass: 'border-[#FECACA]',
-  },
-};
-
-export function computeTotalScore(evaluation: CandidateEvaluation): number {
-  return (
-    clampScore(evaluation.presentation) +
-    clampScore(evaluation.oralExpression) +
-    clampScore(evaluation.motivation) +
-    clampScore(evaluation.punctuality) +
-    clampScore(evaluation.discipline) +
-    clampScore(evaluation.experience) +
-    clampScore(evaluation.teamSpirit) +
-    clampScore(evaluation.availability)
-  );
-}
-
-export function clampScore(val: number): number {
-  if (!Number.isFinite(val)) return 0;
-  return Math.max(0, Math.min(5, Math.round(val)));
-}
-
-export function getScoreBand(total: number): string {
-  if (total === 0) return 'Non noté';
-  if (total >= 34) return 'Profil très solide';
-  if (total >= 26) return 'Bon profil';
-  if (total >= 18) return 'À approfondir';
-  return 'Profil insuffisant';
-}
 
 export function countSectionCompletion(draft: CandidateDraft, sectionId: SectionId): { filled: number; total: number } {
   const section = INTERVIEW_SECTIONS.find((s) => s.id === sectionId);

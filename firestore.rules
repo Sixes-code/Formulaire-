@@ -34,10 +34,6 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    function isScore(val) {
-      return val is int && val >= 0 && val <= 5;
-    }
-
     function isValidIdentity(m) {
       return m is map
         && m.keys().hasAll(['fullName', 'age', 'address', 'presentation', 'currentStatus', 'educationLevel', 'phone'])
@@ -135,51 +131,23 @@ service cloud.firestore {
         && isBoundedString(m.twoYearsVision, 0, 2000);
     }
 
-    function evaluationSum(e) {
-      return e.presentation
-        + e.oralExpression
-        + e.motivation
-        + e.punctuality
-        + e.discipline
-        + e.experience
-        + e.teamSpirit
-        + e.availability;
-    }
-
-    function isValidEvaluation(m) {
-      return m is map
-        && m.keys().hasAll(['presentation', 'oralExpression', 'motivation', 'punctuality', 'discipline', 'experience', 'teamSpirit', 'availability', 'notes'])
-        && m.keys().hasOnly(['presentation', 'oralExpression', 'motivation', 'punctuality', 'discipline', 'experience', 'teamSpirit', 'availability', 'notes'])
-        && isScore(m.presentation)
-        && isScore(m.oralExpression)
-        && isScore(m.motivation)
-        && isScore(m.punctuality)
-        && isScore(m.discipline)
-        && isScore(m.experience)
-        && isScore(m.teamSpirit)
-        && isScore(m.availability)
-        && isBoundedString(m.notes, 0, 3000);
-    }
-
     function isValidCandidate(data) {
       return data.keys().hasAll([
-          'ownerId', 'fullName', 'desiredRole', 'status', 'totalScore',
-          'identity', 'motivation', 'experience', 'behavior', 'availability',
-          'position', 'salary', 'practical', 'evaluation', 'createdAt', 'updatedAt'
+          'ownerId', 'fullName', 'desiredRole',
+          'identity', 'motivation', 'experience', 'behavior',
+          'availability', 'position', 'salary', 'practical',
+          'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'fullName', 'desiredRole', 'status', 'totalScore',
-          'identity', 'motivation', 'experience', 'behavior', 'availability',
-          'position', 'salary', 'practical', 'evaluation', 'createdAt', 'updatedAt'
+          'ownerId', 'fullName', 'desiredRole',
+          'identity', 'motivation', 'experience', 'behavior',
+          'availability', 'position', 'salary', 'practical',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == request.auth.uid
         && isBoundedString(data.fullName, 1, 120)
         && isBoundedString(data.desiredRole, 0, 120)
-        && data.status in ['en_attente', 'retenu', 'a_revoir', 'refuse']
-        && data.totalScore is int
-        && data.totalScore >= 0
-        && data.totalScore <= 40
         && isValidIdentity(data.identity)
         && isValidMotivation(data.motivation)
         && isValidExperience(data.experience)
@@ -188,10 +156,8 @@ service cloud.firestore {
         && isValidPosition(data.position)
         && isValidSalary(data.salary)
         && isValidPractical(data.practical)
-        && isValidEvaluation(data.evaluation)
         && data.fullName == data.identity.fullName
         && data.desiredRole == data.position.desiredRole
-        && data.totalScore == evaluationSum(data.evaluation)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -217,21 +183,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          // Action : mise à jour de la fiche d'évaluation et de la décision
-          incoming().diff(existing()).affectedKeys().hasOnly(['evaluation', 'totalScore', 'status', 'updatedAt'])
-          // Action : mise à jour des réponses du guide d'entretien
-          || incoming().diff(existing()).affectedKeys().hasOnly([
-            'fullName', 'desiredRole', 'identity', 'motivation', 'experience',
-            'behavior', 'availability', 'position', 'salary', 'practical', 'updatedAt'
-          ])
-          // Action : mise à jour complète du dossier
-          || incoming().diff(existing()).affectedKeys().hasOnly([
-            'fullName', 'desiredRole', 'status', 'totalScore', 'identity',
-            'motivation', 'experience', 'behavior', 'availability',
-            'position', 'salary', 'practical', 'evaluation', 'updatedAt'
-          ])
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'desiredRole', 'identity', 'motivation', 'experience',
+          'behavior', 'availability', 'position', 'salary', 'practical', 'updatedAt'
+        ]);
 
       allow delete: if isVerifiedUser()
         && isValidId(candidateId)

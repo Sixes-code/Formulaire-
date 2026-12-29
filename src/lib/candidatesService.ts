@@ -14,42 +14,17 @@ import {
 } from 'firebase/firestore';
 import {
   CandidateDraft,
-  CandidateEvaluation,
   CandidateRecord,
-  CandidateStatus,
-  clampScore,
-  computeTotalScore,
-  EVALUATION_CRITERIA,
   FIELD_LIMITS,
   INTERVIEW_SECTIONS,
-  STATUS_META,
 } from '../types/interview';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 
 const COLLECTION_NAME = 'candidates';
-const VALID_STATUSES: CandidateStatus[] = ['en_attente', 'retenu', 'a_revoir', 'refuse'];
 
 function cleanString(value: unknown, maxLen: number): string {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, maxLen);
-}
-
-function sanitizeEvaluation(evaluation: CandidateEvaluation): CandidateEvaluation {
-  return {
-    presentation: clampScore(evaluation.presentation),
-    oralExpression: clampScore(evaluation.oralExpression),
-    motivation: clampScore(evaluation.motivation),
-    punctuality: clampScore(evaluation.punctuality),
-    discipline: clampScore(evaluation.discipline),
-    experience: clampScore(evaluation.experience),
-    teamSpirit: clampScore(evaluation.teamSpirit),
-    availability: clampScore(evaluation.availability),
-    notes: cleanString(evaluation.notes, FIELD_LIMITS.notes),
-  };
-}
-
-function sanitizeStatus(status: CandidateStatus): CandidateStatus {
-  return VALID_STATUSES.includes(status) ? status : 'en_attente';
 }
 
 export function sanitizeDraftPayload(draft: CandidateDraft) {
@@ -126,15 +101,9 @@ export function sanitizeDraftPayload(draft: CandidateDraft) {
     twoYearsVision: cleanString(draft.practical.twoYearsVision, FIELD_LIMITS.longText),
   };
 
-  const evaluation = sanitizeEvaluation(draft.evaluation);
-  const status = sanitizeStatus(draft.status);
-  const totalScore = computeTotalScore(evaluation);
-
   return {
     fullName: identity.fullName,
     desiredRole: position.desiredRole,
-    status,
-    totalScore,
     identity,
     motivation,
     experience,
@@ -143,7 +112,6 @@ export function sanitizeDraftPayload(draft: CandidateDraft) {
     position,
     salary,
     practical,
-    evaluation,
   };
 }
 
@@ -161,8 +129,6 @@ function mapDocToCandidate(id: string, data: Record<string, unknown>): Candidate
     ownerId: String(data.ownerId ?? ''),
     fullName: String(data.fullName ?? ''),
     desiredRole: String(data.desiredRole ?? ''),
-    status: sanitizeStatus(data.status as CandidateStatus),
-    totalScore: typeof data.totalScore === 'number' ? data.totalScore : 0,
     identity: data.identity as CandidateRecord['identity'],
     motivation: data.motivation as CandidateRecord['motivation'],
     experience: data.experience as CandidateRecord['experience'],
@@ -171,7 +137,6 @@ function mapDocToCandidate(id: string, data: Record<string, unknown>): Candidate
     position: data.position as CandidateRecord['position'],
     salary: data.salary as CandidateRecord['salary'],
     practical: data.practical as CandidateRecord['practical'],
-    evaluation: data.evaluation as CandidateRecord['evaluation'],
     createdAt: createdRaw instanceof Timestamp ? createdRaw.toDate() : null,
     updatedAt: updatedRaw instanceof Timestamp ? updatedRaw.toDate() : null,
   };
@@ -190,7 +155,6 @@ export async function listCandidates(): Promise<CandidateRecord[]> {
     const snap = await getDocs(q);
     return snap.docs.map((d) => mapDocToCandidate(d.id, d.data() as Record<string, unknown>));
   } catch (error) {
-    // Fallback without composite index if Firestore index is not yet created
     if (error instanceof Error && error.message.toLowerCase().includes('index')) {
       try {
         const qFallback = query(
@@ -216,7 +180,7 @@ export async function listCandidates(): Promise<CandidateRecord[]> {
 export async function createCandidate(draft: CandidateDraft): Promise<string> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error('Connexion requise pour enregistrer le dossier.');
+    throw new Error('Connexion requise pour enregistrer les réponses.');
   }
   const sanitized = sanitizeDraftPayload(draft);
   if (!sanitized.fullName) {
@@ -240,7 +204,7 @@ export async function createCandidate(draft: CandidateDraft): Promise<string> {
 export async function updateCandidateFull(candidateId: string, draft: CandidateDraft): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error('Connexion requise pour modifier le dossier.');
+    throw new Error('Connexion requise pour modifier les réponses.');
   }
   const sanitized = sanitizeDraftPayload(draft);
   if (!sanitized.fullName) {
@@ -257,35 +221,10 @@ export async function updateCandidateFull(candidateId: string, draft: CandidateD
   }
 }
 
-export async function updateCandidateEvaluation(
-  candidateId: string,
-  evaluation: CandidateEvaluation,
-  status: CandidateStatus
-): Promise<void> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) {
-    throw new Error("Connexion requise pour mettre à jour l'évaluation.");
-  }
-  const sanitizedEval = sanitizeEvaluation(evaluation);
-  const sanitizedStatus = sanitizeStatus(status);
-  const totalScore = computeTotalScore(sanitizedEval);
-  const path = `${COLLECTION_NAME}/${candidateId}`;
-  try {
-    await updateDoc(doc(db, COLLECTION_NAME, candidateId), {
-      evaluation: sanitizedEval,
-      totalScore,
-      status: sanitizedStatus,
-      updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
-}
-
 export async function deleteCandidate(candidateId: string): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error('Connexion requise pour supprimer le dossier.');
+    throw new Error('Connexion requise pour supprimer ce dossier.');
   }
   const path = `${COLLECTION_NAME}/${candidateId}`;
   try {
@@ -306,12 +245,8 @@ function escapeCsvCell(value: string | number): string {
 export function exportCandidatesToCsv(candidates: CandidateRecord[]): void {
   const header: string[] = [
     'Nom complet',
-    'Statut',
     'Poste recherché',
-    'Total /40',
-    ...EVALUATION_CRITERIA.map((c) => `${c.label} /5`),
-    'Observations évaluateur',
-    'Date de mise à jour',
+    'Date de soumission',
   ];
 
   for (const section of INTERVIEW_SECTIONS) {
@@ -325,11 +260,7 @@ export function exportCandidatesToCsv(candidates: CandidateRecord[]): void {
   const rows = candidates.map((c) => {
     const row: (string | number)[] = [
       c.fullName,
-      STATUS_META[c.status].label,
       c.desiredRole,
-      c.totalScore,
-      ...EVALUATION_CRITERIA.map((crit) => c.evaluation[crit.key]),
-      c.evaluation.notes,
       c.updatedAt ? c.updatedAt.toLocaleDateString('fr-FR') : '',
     ];
     for (const section of INTERVIEW_SECTIONS) {
@@ -347,14 +278,13 @@ export function exportCandidatesToCsv(candidates: CandidateRecord[]): void {
     return row.map(escapeCsvCell).join(';');
   });
 
-  // UTF-8 BOM for proper French accent decoding in Microsoft Excel
   const csvContent = '\uFEFF' + [header.map(escapeCsvCell).join(';'), ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   const dateTag = new Date().toISOString().slice(0, 10);
-  link.setAttribute('download', `cahier_entretien_dossiers_${dateTag}.csv`);
+  link.setAttribute('download', `formulaire_candidatures_${dateTag}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

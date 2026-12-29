@@ -5,13 +5,13 @@
       "description": "Réponses à la section 1 du guide d'entretien d'embauche.",
       "type": "object",
       "properties": {
-        "fullName": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Comment vous appelez-vous ?" },
-        "age": { "type": "string", "maxLength": 30, "description": "Quel âge avez-vous ?" },
-        "address": { "type": "string", "maxLength": 240, "description": "Où habitez-vous ?" },
-        "presentation": { "type": "string", "maxLength": 2000, "description": "Pouvez-vous vous présenter brièvement ?" },
-        "currentStatus": { "type": "string", "maxLength": 120, "description": "Quelle est votre situation actuelle ?" },
-        "educationLevel": { "type": "string", "maxLength": 120, "description": "Quel est votre niveau d'études ?" },
-        "phone": { "type": "string", "maxLength": 40, "description": "Téléphone de contact (optionnel)." }
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "age": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 240 },
+        "presentation": { "type": "string", "maxLength": 2000 },
+        "currentStatus": { "type": "string", "maxLength": 120 },
+        "educationLevel": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 }
       },
       "required": ["fullName", "age", "address", "presentation", "currentStatus", "educationLevel", "phone"]
     },
@@ -113,33 +113,14 @@
       },
       "required": ["insultedByClient", "mistakeAtWork", "arrivingLate", "unfamiliarTask", "twoYearsVision"]
     },
-    "CandidateEvaluation": {
-      "title": "Fiche d'évaluation",
-      "description": "Notes sur 5 pour chaque critère (total sur 40) et observations du recruteur.",
-      "type": "object",
-      "properties": {
-        "presentation": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "oralExpression": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "motivation": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "punctuality": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "discipline": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "experience": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "teamSpirit": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "availability": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
-        "notes": { "type": "string", "maxLength": 3000, "description": "Observations générales de l'évaluateur." }
-      },
-      "required": ["presentation", "oralExpression", "motivation", "punctuality", "discipline", "experience", "teamSpirit", "availability", "notes"]
-    },
     "Candidate": {
-      "title": "Dossier candidat",
-      "description": "Dossier complet combinant les 8 sections du guide d'entretien et la fiche d'évaluation sur 40.",
+      "title": "Formulaire candidat",
+      "description": "Réponses aux 8 sections du guide d'entretien d'embauche.",
       "type": "object",
       "properties": {
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "desiredRole": { "type": "string", "maxLength": 120 },
-        "status": { "type": "string", "enum": ["en_attente", "retenu", "a_revoir", "refuse"] },
-        "totalScore": { "type": "integer", "description": "Somme exacte des 8 notes d'évaluation (0 à 40)." },
         "identity": { "$ref": "#/entities/CandidateIdentity" },
         "motivation": { "$ref": "#/entities/CandidateMotivation" },
         "experience": { "$ref": "#/entities/CandidateExperience" },
@@ -148,7 +129,6 @@
         "position": { "$ref": "#/entities/CandidatePosition" },
         "salary": { "$ref": "#/entities/CandidateSalary" },
         "practical": { "$ref": "#/entities/CandidatePractical" },
-        "evaluation": { "$ref": "#/entities/CandidateEvaluation" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -156,8 +136,6 @@
         "ownerId",
         "fullName",
         "desiredRole",
-        "status",
-        "totalScore",
         "identity",
         "motivation",
         "experience",
@@ -166,7 +144,6 @@
         "position",
         "salary",
         "practical",
-        "evaluation",
         "createdAt",
         "updatedAt"
       ]
@@ -175,7 +152,7 @@
   "firestore": {
     "/candidates/{candidateId}": {
       "schema": { "$ref": "#/entities/Candidate" },
-      "description": "Dossiers d'entretien d'embauche privés par recruteur (propriétaire via ownerId)."
+      "description": "Réponses au formulaire d'inscription privées par propriétaire (via ownerId)."
     }
   }
 }
