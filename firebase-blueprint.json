@@ -1,0 +1,181 @@
+{
+  "entities": {
+    "CandidateIdentity": {
+      "title": "Identité et présentation",
+      "description": "Réponses à la section 1 du guide d'entretien d'embauche.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120, "description": "Comment vous appelez-vous ?" },
+        "age": { "type": "string", "maxLength": 30, "description": "Quel âge avez-vous ?" },
+        "address": { "type": "string", "maxLength": 240, "description": "Où habitez-vous ?" },
+        "presentation": { "type": "string", "maxLength": 2000, "description": "Pouvez-vous vous présenter brièvement ?" },
+        "currentStatus": { "type": "string", "maxLength": 120, "description": "Quelle est votre situation actuelle ?" },
+        "educationLevel": { "type": "string", "maxLength": 120, "description": "Quel est votre niveau d'études ?" },
+        "phone": { "type": "string", "maxLength": 40, "description": "Téléphone de contact (optionnel)." }
+      },
+      "required": ["fullName", "age", "address", "presentation", "currentStatus", "educationLevel", "phone"]
+    },
+    "CandidateMotivation": {
+      "title": "Motivation",
+      "description": "Réponses à la section 2 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "whyWorkHere": { "type": "string", "maxLength": 2000 },
+        "whyChooseUs": { "type": "string", "maxLength": 2000 },
+        "jobMotivation": { "type": "string", "maxLength": 2000 },
+        "jobExpectations": { "type": "string", "maxLength": 2000 },
+        "whyHireMe": { "type": "string", "maxLength": 2000 },
+        "readyToLearn": { "type": "string", "maxLength": 120 },
+        "readyToLearnDetails": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["whyWorkHere", "whyChooseUs", "jobMotivation", "jobExpectations", "whyHireMe", "readyToLearn", "readyToLearnDetails"]
+    },
+    "CandidateExperience": {
+      "title": "Expériences professionnelles",
+      "description": "Réponses à la section 3 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "hasWorkedBefore": { "type": "string", "maxLength": 80 },
+        "previousRole": { "type": "string", "maxLength": 160 },
+        "previousResponsibilities": { "type": "string", "maxLength": 2000 },
+        "previousDuration": { "type": "string", "maxLength": 120 },
+        "reasonForLeaving": { "type": "string", "maxLength": 2000 },
+        "workedInTeam": { "type": "string", "maxLength": 80 },
+        "workedInTeamDetails": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["hasWorkedBefore", "previousRole", "previousResponsibilities", "previousDuration", "reasonForLeaving", "workedInTeam", "workedInTeamDetails"]
+    },
+    "CandidateBehavior": {
+      "title": "Comportement et discipline",
+      "description": "Réponses à la section 4 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "isPunctual": { "type": "string", "maxLength": 80 },
+        "angryClientReaction": { "type": "string", "maxLength": 2000 },
+        "difficultSituationHandling": { "type": "string", "maxLength": 2000 },
+        "workUnderPressure": { "type": "string", "maxLength": 80 },
+        "workUnderPressureDetails": { "type": "string", "maxLength": 1000 },
+        "managerFeedbackReaction": { "type": "string", "maxLength": 2000 },
+        "respectInstructions": { "type": "string", "maxLength": 80 },
+        "helpColleague": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["isPunctual", "angryClientReaction", "difficultSituationHandling", "workUnderPressure", "workUnderPressureDetails", "managerFeedbackReaction", "respectInstructions", "helpColleague"]
+    },
+    "CandidateAvailability": {
+      "title": "Disponibilité",
+      "description": "Réponses à la section 5 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "availableImmediately": { "type": "string", "maxLength": 80 },
+        "workWeekends": { "type": "string", "maxLength": 80 },
+        "flexibleHours": { "type": "string", "maxLength": 80 },
+        "commitments": { "type": "string", "maxLength": 2000 },
+        "respectRules": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["availableImmediately", "workWeekends", "flexibleHours", "commitments", "respectRules"]
+    },
+    "CandidatePosition": {
+      "title": "Poste recherché",
+      "description": "Réponses à la section 6 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "desiredRole": { "type": "string", "maxLength": 120 },
+        "roleSkills": { "type": "string", "maxLength": 2000 },
+        "professionalQualities": { "type": "string", "maxLength": 2000 },
+        "areasToImprove": { "type": "string", "maxLength": 2000 },
+        "welcomeClients": { "type": "string", "maxLength": 80 },
+        "manageStockAndShelves": { "type": "string", "maxLength": 80 },
+        "workAtCheckout": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["desiredRole", "roleSkills", "professionalQualities", "areasToImprove", "welcomeClients", "manageStockAndShelves", "workAtCheckout"]
+    },
+    "CandidateSalary": {
+      "title": "Prétentions salariales",
+      "description": "Réponses à la section 7 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "expectedSalary": { "type": "string", "maxLength": 120 },
+        "workingConditionsExpectations": { "type": "string", "maxLength": 2000 },
+        "openToSalaryDiscussion": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["expectedSalary", "workingConditionsExpectations", "openToSalaryDiscussion"]
+    },
+    "CandidatePractical": {
+      "title": "Questions pratiques",
+      "description": "Réponses à la section 8 du guide d'entretien.",
+      "type": "object",
+      "properties": {
+        "insultedByClient": { "type": "string", "maxLength": 2000 },
+        "mistakeAtWork": { "type": "string", "maxLength": 2000 },
+        "arrivingLate": { "type": "string", "maxLength": 2000 },
+        "unfamiliarTask": { "type": "string", "maxLength": 2000 },
+        "twoYearsVision": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["insultedByClient", "mistakeAtWork", "arrivingLate", "unfamiliarTask", "twoYearsVision"]
+    },
+    "CandidateEvaluation": {
+      "title": "Fiche d'évaluation",
+      "description": "Notes sur 5 pour chaque critère (total sur 40) et observations du recruteur.",
+      "type": "object",
+      "properties": {
+        "presentation": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "oralExpression": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "motivation": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "punctuality": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "discipline": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "experience": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "teamSpirit": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "availability": { "type": "integer", "description": "Note sur 5 (0 à 5)." },
+        "notes": { "type": "string", "maxLength": 3000, "description": "Observations générales de l'évaluateur." }
+      },
+      "required": ["presentation", "oralExpression", "motivation", "punctuality", "discipline", "experience", "teamSpirit", "availability", "notes"]
+    },
+    "Candidate": {
+      "title": "Dossier candidat",
+      "description": "Dossier complet combinant les 8 sections du guide d'entretien et la fiche d'évaluation sur 40.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "desiredRole": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["en_attente", "retenu", "a_revoir", "refuse"] },
+        "totalScore": { "type": "integer", "description": "Somme exacte des 8 notes d'évaluation (0 à 40)." },
+        "identity": { "$ref": "#/entities/CandidateIdentity" },
+        "motivation": { "$ref": "#/entities/CandidateMotivation" },
+        "experience": { "$ref": "#/entities/CandidateExperience" },
+        "behavior": { "$ref": "#/entities/CandidateBehavior" },
+        "availability": { "$ref": "#/entities/CandidateAvailability" },
+        "position": { "$ref": "#/entities/CandidatePosition" },
+        "salary": { "$ref": "#/entities/CandidateSalary" },
+        "practical": { "$ref": "#/entities/CandidatePractical" },
+        "evaluation": { "$ref": "#/entities/CandidateEvaluation" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "desiredRole",
+        "status",
+        "totalScore",
+        "identity",
+        "motivation",
+        "experience",
+        "behavior",
+        "availability",
+        "position",
+        "salary",
+        "practical",
+        "evaluation",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/Candidate" },
+      "description": "Dossiers d'entretien d'embauche privés par recruteur (propriétaire via ownerId)."
+    }
+  }
+}

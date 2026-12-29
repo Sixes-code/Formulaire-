@@ -1,0 +1,241 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Filet de sécurité global : refus par défaut
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && ownerId == request.auth.uid;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isScore(val) {
+      return val is int && val >= 0 && val <= 5;
+    }
+
+    function isValidIdentity(m) {
+      return m is map
+        && m.keys().hasAll(['fullName', 'age', 'address', 'presentation', 'currentStatus', 'educationLevel', 'phone'])
+        && m.keys().hasOnly(['fullName', 'age', 'address', 'presentation', 'currentStatus', 'educationLevel', 'phone'])
+        && isBoundedString(m.fullName, 1, 120)
+        && isBoundedString(m.age, 0, 30)
+        && isBoundedString(m.address, 0, 240)
+        && isBoundedString(m.presentation, 0, 2000)
+        && isBoundedString(m.currentStatus, 0, 120)
+        && isBoundedString(m.educationLevel, 0, 120)
+        && isBoundedString(m.phone, 0, 40);
+    }
+
+    function isValidMotivation(m) {
+      return m is map
+        && m.keys().hasAll(['whyWorkHere', 'whyChooseUs', 'jobMotivation', 'jobExpectations', 'whyHireMe', 'readyToLearn', 'readyToLearnDetails'])
+        && m.keys().hasOnly(['whyWorkHere', 'whyChooseUs', 'jobMotivation', 'jobExpectations', 'whyHireMe', 'readyToLearn', 'readyToLearnDetails'])
+        && isBoundedString(m.whyWorkHere, 0, 2000)
+        && isBoundedString(m.whyChooseUs, 0, 2000)
+        && isBoundedString(m.jobMotivation, 0, 2000)
+        && isBoundedString(m.jobExpectations, 0, 2000)
+        && isBoundedString(m.whyHireMe, 0, 2000)
+        && isBoundedString(m.readyToLearn, 0, 120)
+        && isBoundedString(m.readyToLearnDetails, 0, 1000);
+    }
+
+    function isValidExperience(m) {
+      return m is map
+        && m.keys().hasAll(['hasWorkedBefore', 'previousRole', 'previousResponsibilities', 'previousDuration', 'reasonForLeaving', 'workedInTeam', 'workedInTeamDetails'])
+        && m.keys().hasOnly(['hasWorkedBefore', 'previousRole', 'previousResponsibilities', 'previousDuration', 'reasonForLeaving', 'workedInTeam', 'workedInTeamDetails'])
+        && isBoundedString(m.hasWorkedBefore, 0, 80)
+        && isBoundedString(m.previousRole, 0, 160)
+        && isBoundedString(m.previousResponsibilities, 0, 2000)
+        && isBoundedString(m.previousDuration, 0, 120)
+        && isBoundedString(m.reasonForLeaving, 0, 2000)
+        && isBoundedString(m.workedInTeam, 0, 80)
+        && isBoundedString(m.workedInTeamDetails, 0, 1000);
+    }
+
+    function isValidBehavior(m) {
+      return m is map
+        && m.keys().hasAll(['isPunctual', 'angryClientReaction', 'difficultSituationHandling', 'workUnderPressure', 'workUnderPressureDetails', 'managerFeedbackReaction', 'respectInstructions', 'helpColleague'])
+        && m.keys().hasOnly(['isPunctual', 'angryClientReaction', 'difficultSituationHandling', 'workUnderPressure', 'workUnderPressureDetails', 'managerFeedbackReaction', 'respectInstructions', 'helpColleague'])
+        && isBoundedString(m.isPunctual, 0, 80)
+        && isBoundedString(m.angryClientReaction, 0, 2000)
+        && isBoundedString(m.difficultSituationHandling, 0, 2000)
+        && isBoundedString(m.workUnderPressure, 0, 80)
+        && isBoundedString(m.workUnderPressureDetails, 0, 1000)
+        && isBoundedString(m.managerFeedbackReaction, 0, 2000)
+        && isBoundedString(m.respectInstructions, 0, 80)
+        && isBoundedString(m.helpColleague, 0, 2000);
+    }
+
+    function isValidAvailability(m) {
+      return m is map
+        && m.keys().hasAll(['availableImmediately', 'workWeekends', 'flexibleHours', 'commitments', 'respectRules'])
+        && m.keys().hasOnly(['availableImmediately', 'workWeekends', 'flexibleHours', 'commitments', 'respectRules'])
+        && isBoundedString(m.availableImmediately, 0, 80)
+        && isBoundedString(m.workWeekends, 0, 80)
+        && isBoundedString(m.flexibleHours, 0, 80)
+        && isBoundedString(m.commitments, 0, 2000)
+        && isBoundedString(m.respectRules, 0, 80);
+    }
+
+    function isValidPosition(m) {
+      return m is map
+        && m.keys().hasAll(['desiredRole', 'roleSkills', 'professionalQualities', 'areasToImprove', 'welcomeClients', 'manageStockAndShelves', 'workAtCheckout'])
+        && m.keys().hasOnly(['desiredRole', 'roleSkills', 'professionalQualities', 'areasToImprove', 'welcomeClients', 'manageStockAndShelves', 'workAtCheckout'])
+        && isBoundedString(m.desiredRole, 0, 120)
+        && isBoundedString(m.roleSkills, 0, 2000)
+        && isBoundedString(m.professionalQualities, 0, 2000)
+        && isBoundedString(m.areasToImprove, 0, 2000)
+        && isBoundedString(m.welcomeClients, 0, 80)
+        && isBoundedString(m.manageStockAndShelves, 0, 80)
+        && isBoundedString(m.workAtCheckout, 0, 80);
+    }
+
+    function isValidSalary(m) {
+      return m is map
+        && m.keys().hasAll(['expectedSalary', 'workingConditionsExpectations', 'openToSalaryDiscussion'])
+        && m.keys().hasOnly(['expectedSalary', 'workingConditionsExpectations', 'openToSalaryDiscussion'])
+        && isBoundedString(m.expectedSalary, 0, 120)
+        && isBoundedString(m.workingConditionsExpectations, 0, 2000)
+        && isBoundedString(m.openToSalaryDiscussion, 0, 80);
+    }
+
+    function isValidPractical(m) {
+      return m is map
+        && m.keys().hasAll(['insultedByClient', 'mistakeAtWork', 'arrivingLate', 'unfamiliarTask', 'twoYearsVision'])
+        && m.keys().hasOnly(['insultedByClient', 'mistakeAtWork', 'arrivingLate', 'unfamiliarTask', 'twoYearsVision'])
+        && isBoundedString(m.insultedByClient, 0, 2000)
+        && isBoundedString(m.mistakeAtWork, 0, 2000)
+        && isBoundedString(m.arrivingLate, 0, 2000)
+        && isBoundedString(m.unfamiliarTask, 0, 2000)
+        && isBoundedString(m.twoYearsVision, 0, 2000);
+    }
+
+    function evaluationSum(e) {
+      return e.presentation
+        + e.oralExpression
+        + e.motivation
+        + e.punctuality
+        + e.discipline
+        + e.experience
+        + e.teamSpirit
+        + e.availability;
+    }
+
+    function isValidEvaluation(m) {
+      return m is map
+        && m.keys().hasAll(['presentation', 'oralExpression', 'motivation', 'punctuality', 'discipline', 'experience', 'teamSpirit', 'availability', 'notes'])
+        && m.keys().hasOnly(['presentation', 'oralExpression', 'motivation', 'punctuality', 'discipline', 'experience', 'teamSpirit', 'availability', 'notes'])
+        && isScore(m.presentation)
+        && isScore(m.oralExpression)
+        && isScore(m.motivation)
+        && isScore(m.punctuality)
+        && isScore(m.discipline)
+        && isScore(m.experience)
+        && isScore(m.teamSpirit)
+        && isScore(m.availability)
+        && isBoundedString(m.notes, 0, 3000);
+    }
+
+    function isValidCandidate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'desiredRole', 'status', 'totalScore',
+          'identity', 'motivation', 'experience', 'behavior', 'availability',
+          'position', 'salary', 'practical', 'evaluation', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'desiredRole', 'status', 'totalScore',
+          'identity', 'motivation', 'experience', 'behavior', 'availability',
+          'position', 'salary', 'practical', 'evaluation', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.fullName, 1, 120)
+        && isBoundedString(data.desiredRole, 0, 120)
+        && data.status in ['en_attente', 'retenu', 'a_revoir', 'refuse']
+        && data.totalScore is int
+        && data.totalScore >= 0
+        && data.totalScore <= 40
+        && isValidIdentity(data.identity)
+        && isValidMotivation(data.motivation)
+        && isValidExperience(data.experience)
+        && isValidBehavior(data.behavior)
+        && isValidAvailability(data.availability)
+        && isValidPosition(data.position)
+        && isValidSalary(data.salary)
+        && isValidPractical(data.practical)
+        && isValidEvaluation(data.evaluation)
+        && data.fullName == data.identity.fullName
+        && data.desiredRole == data.position.desiredRole
+        && data.totalScore == evaluationSum(data.evaluation)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /candidates/{candidateId} {
+      allow get: if isVerifiedUser()
+        && isValidId(candidateId)
+        && resource.data.ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && isOwner(existing().ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action : mise à jour de la fiche d'évaluation et de la décision
+          incoming().diff(existing()).affectedKeys().hasOnly(['evaluation', 'totalScore', 'status', 'updatedAt'])
+          // Action : mise à jour des réponses du guide d'entretien
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'desiredRole', 'identity', 'motivation', 'experience',
+            'behavior', 'availability', 'position', 'salary', 'practical', 'updatedAt'
+          ])
+          // Action : mise à jour complète du dossier
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'desiredRole', 'status', 'totalScore', 'identity',
+            'motivation', 'experience', 'behavior', 'availability',
+            'position', 'salary', 'practical', 'evaluation', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(candidateId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Cahier d'Entretien",
+  "description": "Formulaire d'inscription, guide d'entretien d'embauche complet et fiche d'évaluation candidat sur 40 points.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
